@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineArchive - Watch Classic Movies Free</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0b0b12;color:#eee}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 5%;background:#11111c;position:sticky;top:0;z-index:10;border-bottom:1px solid #222}
+.logo{font-size:26px;font-weight:700;color:#e50914;letter-spacing:1px}
+.logo span{color:#fff}
+nav input{padding:10px 16px;border-radius:25px;border:1px solid #333;background:#1a1a28;color:#fff;width:260px;outline:none}
+.hero{padding:70px 5%;background:linear-gradient(120deg,#1b0a0f,#0b0b12 60%);text-align:center}
+.hero h1{font-size:44px;margin-bottom:12px}
+.hero p{color:#aaa;font-size:18px}
+.tabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:24px 5% 0}
+.tabs button{padding:9px 20px;border-radius:20px;border:1px solid #333;background:#1a1a28;color:#ddd;cursor:pointer;font-size:14px}
+.tabs button.active,.tabs button:hover{background:#e50914;border-color:#e50914;color:#fff}
+main{padding:30px 5%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:22px}
+.card{background:#151522;border-radius:10px;overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-6px);box-shadow:0 10px 25px rgba(229,9,20,.25)}
+.card img{width:100%;aspect-ratio:2/3;object-fit:cover;background:#222;display:block}
+.card .info{padding:12px}
+.card h3{font-size:15px;margin-bottom:4px}
+.card small{color:#888}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.player{width:100%;max-width:960px}
+.player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000}
+.player h2{margin:14px 0 6px}
+.player p{color:#aaa;font-size:14px}
+.close{position:absolute;top:18px;right:28px;font-size:36px;cursor:pointer;color:#fff}
+.msg{text-align:center;color:#888;padding:40px}
+footer{text-align:center;padding:30px;color:#666;font-size:13px;border-top:1px solid #222;margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Cine<span>Archive</span></div>
+  <nav><input id="search" type="text" placeholder="Search movies..."></nav>
+</header>
+
+<section class="hero">
+  <h1>Classic Movies. Free. Legal.</h1>
+  <p>Thousands of public domain and freely shared films, streamed straight from the Internet Archive.</p>
+</section>
+
+<div class="tabs" id="tabs"></div>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="msg" id="msg">Loading movies...</div>
+</main>
+
+<div class="modal" id="modal">
+  <span class="close" id="close">&times;</span>
+  <div class="player">
+    <iframe id="frame" allowfullscreen></iframe>
+    <h2 id="ptitle"></h2>
+    <p id="pdesc"></p>
+  </div>
+</div>
+
+<footer>CineArchive. All films are hosted by the Internet Archive (archive.org).</footer>
+
+<script>
+const categories = {
+  'Popular':'collection:feature_films AND mediatype:movies',
+  'Indian':'mediatype:movies AND (subject:india OR subject:indian OR subject:bollywood)',
+  'Hindi':'mediatype:movies AND language:(hindi OR hin)',
+  'Classic Bollywood':'mediatype:movies AND (subject:bollywood OR subject:(hindi film)) AND date:[1930-01-01 TO 1985-12-31]',
+  'Regional':'mediatype:movies AND language:(tamil OR telugu OR bengali OR marathi OR punjabi OR malayalam OR kannada)',
+  'Sci-Fi':'collection:feature_films AND mediatype:movies AND subject:(science fiction)',
+  'Horror':'collection:feature_films AND mediatype:movies AND subject:horror',
+  'Comedy':'collection:feature_films AND mediatype:movies AND subject:comedy',
+  'Drama':'collection:feature_films AND mediatype:movies AND subject:drama',
+  'Western':'collection:feature_films AND mediatype:movies AND subject:western'
+};
+let current='Popular', term='';
+const grid=document.getElementById('grid'), msg=document.getElementById('msg');
+const tabs=document.getElementById('tabs');
+
+Object.keys(categories).forEach(name=>{
+  const b=document.createElement('button');
+  b.textContent=name;
+  if(name===current)b.classList.add('active');
+  b.onclick=()=>{current=name;document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');load();};
+  tabs.appendChild(b);
+});
+
+async function load(){
+  grid.innerHTML='';msg.style.display='block';msg.textContent='Loading movies...';
+  let q='('+categories[current]+')';
+  if(term)q+=' AND title:('+term+')';
+  const url='https://archive.org/advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=year&fl[]=description&sort[]=downloads+desc&rows=40&page=1&output=json';
+  try{
+    const r=await fetch(url);
+    const data=await r.json();
+    const docs=data.response.docs;
+    if(!docs.length){msg.textContent='No movies found.';return;}
+    msg.style.display='none';
+    docs.forEach(m=>{
+      const c=document.createElement('div');
+      c.className='card';
+      c.innerHTML='<img loading="lazy" src="https://archive.org/services/img/'+m.identifier+'" alt=""><div class="info"><h3>'+m.title+'</h3><small>'+ (m.year||'')+'</small></div>';
+      c.onclick=()=>play(m);
+      grid.appendChild(c);
+    });
+  }catch(e){msg.textContent='Could not load movies. Check your internet connection.';}
+}
+
+function play(m){
+  document.getElementById('frame').src='https://archive.org/embed/'+m.identifier;
+  document.getElementById('ptitle').textContent=m.title;
+  let d=Array.isArray(m.description)?m.description[0]:(m.description||'');
+  document.getElementById('pdesc').innerHTML=d.slice(0,300);
+  document.getElementById('modal').classList.add('open');
+}
+
+function stop(){
+  document.getElementById('frame').src='';
+  document.getElementById('modal').classList.remove('open');
+}
+document.getElementById('close').onclick=stop;
+document.getElementById('modal').onclick=e=>{if(e.target.id==='modal')stop();};
+
+let t;
+document.getElementById('search').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{term=e.target.value.trim();load();},500);};
+
+load();
+</script>
+</body>
+</html>
